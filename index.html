@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pulce-16 — Architecture &amp; Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">P16</div>
+      <div>
+        <h1>Pulce-16</h1>
+        <p class="subtitle" data-i18n="subtitle">Parma Ultra Light Computer for Education — Architettura didattica a 16 bit</p>
+      </div>
+    </div>
+    <nav class="nav-controls">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="sim" role="tab" aria-selected="true" data-i18n="tabSim">Simulatore &amp; Assembler</button>
+        <button class="tab" data-tab="docs" role="tab" aria-selected="false" data-i18n="tabDocs">Documentazione ISA</button>
+      </div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button class="lang-btn active" data-lang="it">IT</button>
+        <button class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <a class="ext-link" href="https://fondinfo.github.io/" target="_blank" rel="noopener">fondinfo</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- SIMULATOR TAB -->
+    <section id="view-sim" class="view active">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <label for="example-select" data-i18n="examplesLabel">Esempi:</label>
+          <select id="example-select"></select>
+        </div>
+
+        <div class="toolbar-group">
+          <button id="btn-assemble" class="btn primary" data-i18n="btnAssemble">Assembla</button>
+          <button id="btn-step-phase" class="btn" data-i18n="btnStepPhase">Passo (Fetch/Exec)</button>
+          <button id="btn-step" class="btn" data-i18n="btnStep">Istruzione</button>
+          <button id="btn-run" class="btn accent" data-i18n="btnRun">Esegui</button>
+          <button id="btn-reset" class="btn" data-i18n="btnReset">Reset</button>
+        </div>
+
+        <div class="toolbar-group speed-group">
+          <label for="speed-range" data-i18n="speedLabel">Velocità</label>
+          <input id="speed-range" type="range" min="1" max="100" value="35">
+        </div>
+
+        <div class="toolbar-status">
+          <span class="pill phase-pill"><span data-i18n="phaseLabel">Prossima fase:</span> <strong id="phase-badge">FETCH</strong></span>
+          <span class="pill"><span data-i18n="cyclesLabel">Cicli:</span> <strong id="cycles-count">0</strong></span>
+          <span id="status-badge" class="status-badge" data-i18n="statusReady">Pronto</span>
+        </div>
+      </div>
+
+      <div id="error-box" class="error-box hidden" role="alert"></div>
+
+      <div class="workspace">
+        <!-- LEFT: EDITOR & LISTING -->
+        <div class="col-left">
+          <div class="card editor-card">
+            <div class="card-header">
+              <h2 data-i18n="editorTitle">Codice Assembly Pulce-16</h2>
+              <span class="mono muted" id="pc-line-hint"></span>
+            </div>
+            <div class="editor-wrap">
+              <pre id="line-numbers" class="line-numbers" aria-hidden="true">1</pre>
+              <textarea id="code-editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+            </div>
+          </div>
+
+          <div class="card listing-card">
+            <div class="card-header">
+              <h2 data-i18n="listingTitle">Codice macchina</h2>
+              <span class="mono muted" id="listing-count"></span>
+            </div>
+            <div id="listing-view" class="listing-view mono"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: REGISTERS, TRACE, RAM -->
+        <div class="col-right">
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="registersTitle">Registri CPU</h2>
+              <span class="muted small">Hex / Dec (<span data-i18n="regSigned">con segno</span>)</span>
+            </div>
+            <div class="reg-grid" id="reg-special"></div>
+            <div class="reg-divider"></div>
+            <div class="reg-grid" id="reg-general"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="traceTitle">Traccia Fetch / Exec</h2>
+              <button id="btn-clear-trace" class="btn-link" data-i18n="btnClearTrace">Pulisci</button>
+            </div>
+            <div id="trace-log" class="trace-log mono"></div>
+          </div>
+
+          <div class="card ram-card">
+            <div class="card-header ram-header">
+              <h2 data-i18n="ramTitle">Memoria RAM (4 KB, Big-Endian)</h2>
+              <div class="ram-controls">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="ram-only-used" checked>
+                  <span data-i18n="ramOnlyUsed">Solo indirizzi usati</span>
+                </label>
+                <label class="addr-label">
+                  <span data-i18n="ramRangeLabel">Da indirizzo:</span>
+                  <input type="text" id="ram-start" class="hex-input mono" value="000" maxlength="3">
+                </label>
+              </div>
+            </div>
+            <div class="ram-table-wrap">
+              <table class="ram-table mono">
+                <thead>
+                  <tr>
+                    <th data-i18n="ramColAddr">Ind.</th>
+                    <th data-i18n="ramColHex">Parola (Hex)</th>
+                    <th data-i18n="ramColDec">Dec (s16)</th>
+                    <th data-i18n="ramColDisasm">Disassembly</th>
+                    <th data-i18n="ramColAscii">ASCII</th>
+                  </tr>
+                </thead>
+                <tbody id="ram-body"></tbody>
+              </table>
+            </div>
+            <p class="ram-hint muted small" data-i18n="ramHint">Fai doppio click su una parola hex per modificarla direttamente in RAM.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOCUMENTATION TAB -->
+    <section id="view-docs" class="view">
+      <article class="docs-container">
+        <!-- ITALIAN DOCS -->
+        <div class="doc-lang" data-doc-lang="it">
+          <h2>Architettura Pulce-16</h2>
+          <p><strong>Pulce-16</strong> (<em>Parma Ultra Light Computer for Education</em>) è un'architettura didattica a 16 bit basata su accumulatore, pensata per illustrare il ciclo <em>Fetch / Decode / Execute</em>, la codifica in linguaggio macchina, l'indirizzamento della memoria e la gestione dello stack.</p>
+
+          <div class="spec-grid">
+            <div class="spec-box">
+              <h3>Parola e Memoria</h3>
+              <ul>
+                <li><strong>Larghezza di parola:</strong> 16 bit (4 cifre esadecimali), interi con segno in complemento a due (<code>-32768 .. +32767</code>).</li>
+                <li><strong>Spazio di indirizzamento:</strong> 12 bit (<code>000</code>–<code>FFF</code>, 4 KB), indirizzata al byte in ordine <strong>Big-Endian</strong>.</li>
+                <li>Ogni parola occupa 2 byte consecutivi ad indirizzo pari: byte alto all'indirizzo pari, byte basso al dispari.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>Ciclo Fetch / Exec e PC</h3>
+              <ul>
+                <li>In fase di <strong>Fetch</strong>: <code>AR ← PC</code>, <code>DR ← MEM[AR]</code>, <code>IR ← DR</code>, <code>PC ← PC + 2</code>.</li>
+                <li>Le istruzioni di skip (<code>SKZ</code>, <code>SKN</code>, <code>SKP</code>) incrementano <code>PC</code> di ulteriori 2 byte se la condizione è vera.</li>
+                <li><code>JMP</code> e <code>CALL</code> sovrascrivono <code>PC</code> con l'indirizzo di destinazione.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>Registri</h3>
+              <ul>
+                <li><strong>Controllo:</strong> <code>PC</code> (12 bit), <code>IR</code> (16 bit), <code>AR</code> (12 bit), <code>DR</code> (16 bit).</li>
+                <li><strong>Accumulatore:</strong> <code>ACC</code> (16 bit, codice registro <code>F</code>).</li>
+                <li><strong>Generali:</strong> <code>R0</code>–<code>R7</code> (16 bit, codici <code>0</code>–<code>7</code>).</li>
+                <li><strong>Stack Pointer (estensione):</strong> <code>SP</code> (12 bit, codice <code>E</code>), cresce verso gli indirizzi bassi.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>Formato istruzione</h3>
+              <ul>
+                <li>4 bit più significativi: <strong>op-code</strong> (prima cifra hex).</li>
+                <li><strong>Blocco 0:</strong> istruzioni senza operandi (<code>0000</code>–<code>0400</code>).</li>
+                <li><strong>Blocchi 1–5 e 9:</strong> 12 bit di operando (<code>xxx</code> indirizzo, <code>vvv</code> immediato con estensione di segno <code>sext</code>).</li>
+                <li><strong>Blocchi 6–8:</strong> op-code esteso (seconda cifra hex) + codici registro (<code>sd</code> o <code>0r</code>).</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3>Set di istruzioni (Base ed Esteso)</h3>
+          <div class="table-wrap">
+            <table class="isa-table">
+              <thead>
+                <tr><th>Hex</th><th>Mnemonico</th><th>Operazione e descrizione</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>0000</code></td><td><code>HALT</code></td><td><code>EXIT</code> — Termina l'esecuzione del programma</td></tr>
+                <tr><td><code>0100</code></td><td><code>SKZ</code></td><td>se <code>ACC == 0</code>, <code>PC ← PC + 2</code> — Salta l'istruzione successiva se <code>ACC</code> vale zero</td></tr>
+                <tr><td><code>0200</code></td><td><code>SKN</code></td><td>se <code>ACC &lt; 0</code>, <code>PC ← PC + 2</code> — Salta l'istruzione successiva se <code>ACC</code> è negativo (con segno)</td></tr>
+                <tr><td><code>0300</code></td><td><code>SKP</code></td><td>se <code>ACC &gt; 0</code>, <code>PC ← PC + 2</code> — Salta l'istruzione successiva se <code>ACC</code> è positivo (con segno)</td></tr>
+                <tr><td><code>1xxx</code></td><td><code>JMP xxx</code></td><td><code>PC ← xxx</code> — Salto incondizionato all'indirizzo <code>xxx</code></td></tr>
+                <tr><td><code>2vvv</code></td><td><code>LDI vvv</code></td><td><code>ACC ← sext(vvv)</code> — Carica la costante immediata <code>vvv</code> in <code>ACC</code></td></tr>
+                <tr><td><code>3vvv</code></td><td><code>ADDI vvv</code></td><td><code>ACC ← ACC + sext(vvv)</code> — Somma ad <code>ACC</code> la costante immediata <code>vvv</code></td></tr>
+                <tr><td><code>4xxx</code></td><td><code>LD xxx</code></td><td><code>ACC ← MEM[xxx]</code> — Carica in <code>ACC</code> la parola in RAM all'indirizzo <code>xxx</code></td></tr>
+                <tr><td><code>5xxx</code></td><td><code>ST xxx</code></td><td><code>MEM[xxx] ← ACC</code> — Salva <code>ACC</code> in RAM all'indirizzo <code>xxx</code></td></tr>
+                <tr><td><code>60sd</code></td><td><code>MOV Rs Rd</code></td><td><code>Rd ← Rs</code> — Copia il contenuto di <code>Rs</code> in <code>Rd</code> (<code>R0</code>–<code>R7</code>, <code>SP</code>, <code>ACC</code>)</td></tr>
+                <tr><td><code>700r</code></td><td><code>LD [Rr]</code></td><td><code>ACC ← MEM[Rr]</code> — Carica in <code>ACC</code> la parola in RAM all'indirizzo puntato da <code>Rr</code></td></tr>
+                <tr><td><code>710r</code></td><td><code>ST [Rr]</code></td><td><code>MEM[Rr] ← ACC</code> — Salva <code>ACC</code> in RAM all'indirizzo puntato da <code>Rr</code></td></tr>
+                <tr><td><code>720r</code></td><td><code>LDB [Rr]</code></td><td><code>ACC ← zext(MEM_B[Rr])</code> — Carica il byte puntato da <code>Rr</code> nei bit 0..7 di <code>ACC</code>, azzerando i bit 8..15</td></tr>
+                <tr><td><code>730r</code></td><td><code>STB [Rr]</code></td><td><code>MEM_B[Rr] ← ACC[7:0]</code> — Salva gli 8 bit bassi di <code>ACC</code> nel byte puntato da <code>Rr</code></td></tr>
+                <tr><td><code>800r</code></td><td><code>ADD Rr</code></td><td><code>ACC ← ACC + Rr</code> — Somma <code>Rr</code> ad <code>ACC</code></td></tr>
+                <tr><td><code>810r</code></td><td><code>SUB Rr</code></td><td><code>ACC ← ACC - Rr</code> — Sottrae <code>Rr</code> da <code>ACC</code></td></tr>
+                <tr><td><code>820r</code></td><td><code>MUL Rr</code></td><td><code>ACC ← ACC * Rr</code> — Moltiplicazione intera a 16 bit tra <code>ACC</code> e <code>Rr</code></td></tr>
+                <tr><td><code>830r</code></td><td><code>DIV Rr</code></td><td><code>ACC ← ACC / Rr</code> — Divisione intera (quoziente con segno, troncato verso zero) tra <code>ACC</code> e <code>Rr</code></td></tr>
+                <tr><td><code>840r</code></td><td><code>AND Rr</code></td><td><code>ACC ← ACC &amp; Rr</code> — AND bit a bit tra <code>ACC</code> e <code>Rr</code></td></tr>
+                <tr><td><code>850r</code></td><td><code>OR Rr</code></td><td><code>ACC ← ACC | Rr</code> — OR bit a bit tra <code>ACC</code> e <code>Rr</code></td></tr>
+                <tr><td><code>860r</code></td><td><code>SHL Rr</code></td><td><code>ACC ← ACC &lt;&lt; Rr</code> — Shift a sinistra di <code>ACC</code> (usa i 4 bit bassi di <code>Rr</code>)</td></tr>
+                <tr><td><code>870r</code></td><td><code>SHR Rr</code></td><td><code>ACC ← ACC &gt;&gt; Rr</code> — Shift aritmetico a destra di <code>ACC</code>, mantenendo il segno (4 bit bassi di <code>Rr</code>)</td></tr>
+                <tr><td><code>8F00</code></td><td><code>NOT</code></td><td><code>ACC ← ~ACC</code> — Complemento bit a bit di <code>ACC</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Estensione Stack e Subroutine</h3>
+          <div class="table-wrap">
+            <table class="isa-table">
+              <thead>
+                <tr><th>Hex</th><th>Mnemonico</th><th>Operazione e descrizione</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>0400</code></td><td><code>RET</code></td><td><code>PC ← MEM[SP]; SP ← SP + 2</code> — Ritorno da subroutine</td></tr>
+                <tr><td><code>740d</code></td><td><code>POP Rd</code></td><td><code>Rd ← MEM[SP]; SP ← SP + 2</code> — Estrae parola dallo stack in <code>Rd</code></td></tr>
+                <tr><td><code>750s</code></td><td><code>PUSH Rs</code></td><td><code>SP ← SP - 2; MEM[SP] ← Rs</code> — Salva parola sullo stack da <code>Rs</code></td></tr>
+                <tr><td><code>9xxx</code></td><td><code>CALL xxx</code></td><td><code>SP ← SP - 2; MEM[SP] ← PC; PC ← xxx</code> — Chiamata a subroutine</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted small">Tutti gli altri codici sono riservati. <code>SP</code> parte da <code>0x000</code> (modulo 4096): il primo <code>PUSH</code>/<code>CALL</code> scrive all'indirizzo <code>0xFFE</code>.</p>
+
+          <h3>Sintassi Assembler e Direttive</h3>
+          <ul>
+            <li><strong>Commenti:</strong> <code>;</code>, <code>#</code> oppure <code>//</code> fino a fine riga.</li>
+            <li><strong>Etichette:</strong> <code>nome:</code> (utilizzabili come indirizzi o costanti in <code>JMP</code>, <code>CALL</code>, <code>LD</code>, <code>ST</code>, <code>LDI</code>, <code>.word</code>).</li>
+            <li><strong>Numeri:</strong> decimali (<code>42</code>, <code>-10</code>), esadecimali (<code>0x060</code>, <code>$060</code>, <code>060h</code>), binari (<code>0b1010</code>), caratteri (<code>'A'</code>).</li>
+            <li><strong>Direttive:</strong> <code>.org addr</code>, <code>.word v1, v2</code>, <code>.byte b1, b2</code>, <code>.ascii "txt"</code>, <code>.asciiz "txt"</code>, <code>.space n</code>, <code>.align</code>, <code>.equ NOME, VAL</code>.</li>
+          </ul>
+
+          <h3>CLI in Python</h3>
+          <pre class="code-block">python3 python/pulce.py run examples/slide.asm --trace
+python3 python/pulce.py asm examples/slide.asm --listing
+python3 python/pulce.py disasm 4060 8001 5062 0000</pre>
+        </div>
+
+        <!-- ENGLISH DOCS -->
+        <div class="doc-lang hidden" data-doc-lang="en">
+          <h2>Pulce-16 Architecture</h2>
+          <p><strong>Pulce-16</strong> (<em>Parma Ultra Light Computer for Education</em>) is a 16-bit accumulator-based educational CPU architecture designed to teach the <em>Fetch / Decode / Execute</em> cycle, machine-code encoding, memory addressing, and stack frames.</p>
+
+          <div class="spec-grid">
+            <div class="spec-box">
+              <h3>Word &amp; Memory</h3>
+              <ul>
+                <li><strong>Word width:</strong> 16 bits (4 hex digits), signed two's complement integers (<code>-32768 .. +32767</code>).</li>
+                <li><strong>Address space:</strong> 12 bits (<code>000</code>–<code>FFF</code>, 4 KB), byte-addressed in <strong>Big-Endian</strong> order.</li>
+                <li>Each 16-bit word occupies 2 consecutive bytes at an even address: high byte at the even address, low byte at the odd address.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>Fetch / Exec Cycle &amp; PC</h3>
+              <ul>
+                <li>During <strong>Fetch</strong>: <code>AR ← PC</code>, <code>DR ← MEM[AR]</code>, <code>IR ← DR</code>, <code>PC ← PC + 2</code>.</li>
+                <li>Conditional skip instructions (<code>SKZ</code>, <code>SKN</code>, <code>SKP</code>) increment <code>PC</code> by 2 more bytes when the condition holds.</li>
+                <li><code>JMP</code> and <code>CALL</code> overwrite <code>PC</code> with the target address.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>Registers</h3>
+              <ul>
+                <li><strong>Control:</strong> <code>PC</code> (12-bit), <code>IR</code> (16-bit), <code>AR</code> (12-bit), <code>DR</code> (16-bit).</li>
+                <li><strong>Accumulator:</strong> <code>ACC</code> (16-bit, register code <code>F</code>).</li>
+                <li><strong>General-purpose:</strong> <code>R0</code>–<code>R7</code> (16-bit, codes <code>0</code>–<code>7</code>).</li>
+                <li><strong>Stack Pointer (extension):</strong> <code>SP</code> (12-bit, code <code>E</code>), grows toward lower addresses.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>Instruction Format</h3>
+              <ul>
+                <li>Top 4 bits: <strong>op-code</strong> (first hex digit).</li>
+                <li><strong>Block 0:</strong> zero-operand instructions (<code>0000</code>–<code>0400</code>).</li>
+                <li><strong>Blocks 1–5 &amp; 9:</strong> 12-bit operand (<code>xxx</code> address, <code>vvv</code> sign-extended immediate <code>sext</code>).</li>
+                <li><strong>Blocks 6–8:</strong> extended op-code (second hex digit) + register codes (<code>sd</code> or <code>0r</code>).</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3>Instruction Set (Core &amp; Extended)</h3>
+          <div class="table-wrap">
+            <table class="isa-table">
+              <thead>
+                <tr><th>Hex</th><th>Mnemonic</th><th>Operation and description</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>0000</code></td><td><code>HALT</code></td><td><code>EXIT</code> — Terminate program execution</td></tr>
+                <tr><td><code>0100</code></td><td><code>SKZ</code></td><td>if <code>ACC == 0</code>, <code>PC ← PC + 2</code> — Skip next instruction if <code>ACC</code> is zero</td></tr>
+                <tr><td><code>0200</code></td><td><code>SKN</code></td><td>if <code>ACC &lt; 0</code>, <code>PC ← PC + 2</code> — Skip next instruction if <code>ACC</code> is negative (signed)</td></tr>
+                <tr><td><code>0300</code></td><td><code>SKP</code></td><td>if <code>ACC &gt; 0</code>, <code>PC ← PC + 2</code> — Skip next instruction if <code>ACC</code> is positive (signed)</td></tr>
+                <tr><td><code>1xxx</code></td><td><code>JMP xxx</code></td><td><code>PC ← xxx</code> — Unconditional jump to address <code>xxx</code></td></tr>
+                <tr><td><code>2vvv</code></td><td><code>LDI vvv</code></td><td><code>ACC ← sext(vvv)</code> — Load sign-extended 12-bit immediate <code>vvv</code> into <code>ACC</code></td></tr>
+                <tr><td><code>3vvv</code></td><td><code>ADDI vvv</code></td><td><code>ACC ← ACC + sext(vvv)</code> — Add sign-extended 12-bit immediate <code>vvv</code> to <code>ACC</code></td></tr>
+                <tr><td><code>4xxx</code></td><td><code>LD xxx</code></td><td><code>ACC ← MEM[xxx]</code> — Load 16-bit word from RAM at <code>xxx</code> into <code>ACC</code></td></tr>
+                <tr><td><code>5xxx</code></td><td><code>ST xxx</code></td><td><code>MEM[xxx] ← ACC</code> — Store <code>ACC</code> to RAM at address <code>xxx</code></td></tr>
+                <tr><td><code>60sd</code></td><td><code>MOV Rs Rd</code></td><td><code>Rd ← Rs</code> — Copy register <code>Rs</code> into <code>Rd</code> (<code>R0</code>–<code>R7</code>, <code>SP</code>, <code>ACC</code>)</td></tr>
+                <tr><td><code>700r</code></td><td><code>LD [Rr]</code></td><td><code>ACC ← MEM[Rr]</code> — Indirect word load from RAM at address in <code>Rr</code></td></tr>
+                <tr><td><code>710r</code></td><td><code>ST [Rr]</code></td><td><code>MEM[Rr] ← ACC</code> — Indirect word store to RAM at address in <code>Rr</code></td></tr>
+                <tr><td><code>720r</code></td><td><code>LDB [Rr]</code></td><td><code>ACC ← zext(MEM_B[Rr])</code> — Load byte at <code>Rr</code> into <code>ACC[7:0]</code>, zeroing bits 8..15</td></tr>
+                <tr><td><code>730r</code></td><td><code>STB [Rr]</code></td><td><code>MEM_B[Rr] ← ACC[7:0]</code> — Store low 8 bits of <code>ACC</code> to byte at <code>Rr</code></td></tr>
+                <tr><td><code>800r</code></td><td><code>ADD Rr</code></td><td><code>ACC ← ACC + Rr</code> — Integer addition</td></tr>
+                <tr><td><code>810r</code></td><td><code>SUB Rr</code></td><td><code>ACC ← ACC - Rr</code> — Integer subtraction</td></tr>
+                <tr><td><code>820r</code></td><td><code>MUL Rr</code></td><td><code>ACC ← ACC * Rr</code> — 16-bit signed integer multiplication</td></tr>
+                <tr><td><code>830r</code></td><td><code>DIV Rr</code></td><td><code>ACC ← ACC / Rr</code> — Signed integer division (truncated toward zero)</td></tr>
+                <tr><td><code>840r</code></td><td><code>AND Rr</code></td><td><code>ACC ← ACC &amp; Rr</code> — Bitwise AND</td></tr>
+                <tr><td><code>850r</code></td><td><code>OR Rr</code></td><td><code>ACC ← ACC | Rr</code> — Bitwise OR</td></tr>
+                <tr><td><code>860r</code></td><td><code>SHL Rr</code></td><td><code>ACC ← ACC &lt;&lt; Rr</code> — Logical shift left (uses low 4 bits of <code>Rr</code>)</td></tr>
+                <tr><td><code>870r</code></td><td><code>SHR Rr</code></td><td><code>ACC ← ACC &gt;&gt; Rr</code> — Arithmetic shift right preserving sign (low 4 bits of <code>Rr</code>)</td></tr>
+                <tr><td><code>8F00</code></td><td><code>NOT</code></td><td><code>ACC ← ~ACC</code> — Bitwise complement of <code>ACC</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Stack &amp; Subroutine Extension</h3>
+          <div class="table-wrap">
+            <table class="isa-table">
+              <thead>
+                <tr><th>Hex</th><th>Mnemonic</th><th>Operation and description</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>0400</code></td><td><code>RET</code></td><td><code>PC ← MEM[SP]; SP ← SP + 2</code> — Return from subroutine</td></tr>
+                <tr><td><code>740d</code></td><td><code>POP Rd</code></td><td><code>Rd ← MEM[SP]; SP ← SP + 2</code> — Pop word from stack into <code>Rd</code></td></tr>
+                <tr><td><code>750s</code></td><td><code>PUSH Rs</code></td><td><code>SP ← SP - 2; MEM[SP] ← Rs</code> — Push word from <code>Rs</code> onto stack</td></tr>
+                <tr><td><code>9xxx</code></td><td><code>CALL xxx</code></td><td><code>SP ← SP - 2; MEM[SP] ← PC; PC ← xxx</code> — Call subroutine at <code>xxx</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted small">All other opcodes are reserved. <code>SP</code> starts at <code>0x000</code> (mod 4096): the first <code>PUSH</code>/<code>CALL</code> writes to <code>0xFFE</code>.</p>
+
+          <h3>Assembler Syntax &amp; Directives</h3>
+          <ul>
+            <li><strong>Comments:</strong> <code>;</code>, <code>#</code>, or <code>//</code> to end of line.</li>
+            <li><strong>Labels:</strong> <code>name:</code> (usable as addresses or constants in <code>JMP</code>, <code>CALL</code>, <code>LD</code>, <code>ST</code>, <code>LDI</code>, <code>.word</code>).</li>
+            <li><strong>Numbers:</strong> decimal (<code>42</code>, <code>-10</code>), hex (<code>0x060</code>, <code>$060</code>, <code>060h</code>), binary (<code>0b1010</code>), char (<code>'A'</code>).</li>
+            <li><strong>Directives:</strong> <code>.org addr</code>, <code>.word v1, v2</code>, <code>.byte b1, b2</code>, <code>.ascii "txt"</code>, <code>.asciiz "txt"</code>, <code>.space n</code>, <code>.align</code>, <code>.equ NAME, VAL</code>.</li>
+          </ul>
+
+          <h3>Python CLI</h3>
+          <pre class="code-block">python3 python/pulce.py run examples/slide.asm --trace
+python3 python/pulce.py asm examples/slide.asm --listing
+python3 python/pulce.py disasm 4060 8001 5062 0000</pre>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><strong>Pulce-16</strong> — <a href="https://github.com/fondinfo/pulce" target="_blank" rel="noopener">github.com/fondinfo/pulce</a></span>
+    <span><span data-i18n="footerCli">Disponibile anche come tool da riga di comando in Python:</span> <code>python/pulce.py</code></span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
