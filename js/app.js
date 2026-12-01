@@ -450,19 +450,38 @@ elRamBody.addEventListener('dblclick', (e) => {
   renderAll();
 });
 
-// Tabs
-document.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((tEl) => {
-      const active = tEl === tab;
-      tEl.classList.toggle('active', active);
-      tEl.setAttribute('aria-selected', String(active));
-    });
-    document.querySelectorAll('.view').forEach((v) => {
-      v.classList.toggle('active', v.id === `view-${tab.dataset.tab}`);
-    });
+// Tabs & URL routing
+function activateTab(tabName, { updateUrl = true } = {}) {
+  const validTab = document.getElementById(`view-${tabName}`) ? tabName : 'sim';
+  document.querySelectorAll('.tab').forEach((tEl) => {
+    const active = tEl.dataset.tab === validTab;
+    tEl.classList.toggle('active', active);
+    tEl.setAttribute('aria-selected', String(active));
   });
+  document.querySelectorAll('.view').forEach((v) => {
+    v.classList.toggle('active', v.id === `view-${validTab}`);
+  });
+  if (updateUrl) {
+    const hash = validTab === 'sim' ? '' : `#${validTab}`;
+    if (window.location.hash !== hash) {
+      history.pushState(null, '', window.location.pathname + window.location.search + hash);
+    }
+  }
+}
+
+function syncTabFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const hashTab = window.location.hash.replace(/^#(view-)?/, '');
+  const tab = hashTab || params.get('tab') || 'sim';
+  activateTab(tab, { updateUrl: false });
+}
+
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => activateTab(tab.dataset.tab));
 });
+
+window.addEventListener('hashchange', syncTabFromUrl);
+window.addEventListener('popstate', syncTabFromUrl);
 
 // Language switch
 document.querySelectorAll('.lang-btn').forEach((btn) => {
@@ -478,7 +497,9 @@ elEditor.addEventListener('keydown', (e) => {
 });
 
 // Init
-applyLanguage('it');
+const initialLang = new URLSearchParams(window.location.search).get('lang');
+applyLanguage(initialLang === 'en' ? 'en' : 'it');
+syncTabFromUrl();
 elEditor.value = EXAMPLES[0].code;
 updateLineNumbers();
 doAssemble();
