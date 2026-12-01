@@ -167,7 +167,7 @@
                 <li><strong>Controllo:</strong> <code>PC</code> (12 bit), <code>IR</code> (16 bit), <code>AR</code> (12 bit), <code>DR</code> (16 bit).</li>
                 <li><strong>Accumulatore:</strong> <code>ACC</code> (16 bit, codice registro <code>F</code>).</li>
                 <li><strong>Generali:</strong> <code>R0</code>–<code>R7</code> (16 bit, codici <code>0</code>–<code>7</code>).</li>
-                <li><strong>Stack Pointer (estensione):</strong> <code>SP</code> (12 bit, codice <code>E</code>), cresce verso gli indirizzi bassi.</li>
+                <li><strong>Stack Pointer:</strong> <code>SP</code> (12 bit, codice <code>E</code>), cresce verso gli indirizzi bassi.</li>
               </ul>
             </div>
             <div class="spec-box">
@@ -175,13 +175,13 @@
               <ul>
                 <li>4 bit più significativi: <strong>op-code</strong> (prima cifra hex).</li>
                 <li><strong>Blocco 0:</strong> istruzioni senza operandi (<code>0000</code>–<code>0400</code>).</li>
-                <li><strong>Blocchi 1–5 e 9:</strong> 12 bit di operando (<code>xxx</code> indirizzo, <code>vvv</code> immediato con estensione di segno <code>sext</code>).</li>
-                <li><strong>Blocchi 6–8:</strong> op-code esteso (seconda cifra hex) + codici registro (<code>sd</code> o <code>0r</code>).</li>
+                <li><strong>Blocchi 1–6:</strong> 12 bit di operando (<code>xxx</code> indirizzo, <code>vvv</code> immediato con estensione di segno <code>sext</code>).</li>
+                <li><strong>Blocchi 7–9:</strong> op-code esteso (seconda cifra hex) + codici registro (<code>0r</code> oppure <code>sd</code>).</li>
               </ul>
             </div>
           </div>
 
-          <h3>Set di istruzioni (Base ed Esteso)</h3>
+          <h3>Set di istruzioni</h3>
           <div class="table-wrap">
             <table class="isa-table">
               <thead>
@@ -192,16 +192,19 @@
                 <tr><td><code>0100</code></td><td><code>SKZ</code></td><td>se <code>ACC == 0</code>, <code>PC ← PC + 2</code> — Salta l'istruzione successiva se <code>ACC</code> vale zero</td></tr>
                 <tr><td><code>0200</code></td><td><code>SKN</code></td><td>se <code>ACC &lt; 0</code>, <code>PC ← PC + 2</code> — Salta l'istruzione successiva se <code>ACC</code> è negativo (con segno)</td></tr>
                 <tr><td><code>0300</code></td><td><code>SKP</code></td><td>se <code>ACC &gt; 0</code>, <code>PC ← PC + 2</code> — Salta l'istruzione successiva se <code>ACC</code> è positivo (con segno)</td></tr>
+                <tr><td><code>0400</code></td><td><code>RET</code></td><td><code>PC ← MEM[SP]; SP ← SP + 2</code> — Ritorno da subroutine</td></tr>
                 <tr><td><code>1xxx</code></td><td><code>JMP xxx</code></td><td><code>PC ← xxx</code> — Salto incondizionato all'indirizzo <code>xxx</code></td></tr>
                 <tr><td><code>2vvv</code></td><td><code>LDI vvv</code></td><td><code>ACC ← sext(vvv)</code> — Carica la costante immediata <code>vvv</code> in <code>ACC</code></td></tr>
                 <tr><td><code>3vvv</code></td><td><code>ADDI vvv</code></td><td><code>ACC ← ACC + sext(vvv)</code> — Somma ad <code>ACC</code> la costante immediata <code>vvv</code></td></tr>
                 <tr><td><code>4xxx</code></td><td><code>LD xxx</code></td><td><code>ACC ← MEM[xxx]</code> — Carica in <code>ACC</code> la parola in RAM all'indirizzo <code>xxx</code></td></tr>
                 <tr><td><code>5xxx</code></td><td><code>ST xxx</code></td><td><code>MEM[xxx] ← ACC</code> — Salva <code>ACC</code> in RAM all'indirizzo <code>xxx</code></td></tr>
-                <tr><td><code>60sd</code></td><td><code>MOV Rs Rd</code></td><td><code>Rd ← Rs</code> — Copia il contenuto di <code>Rs</code> in <code>Rd</code> (<code>R0</code>–<code>R7</code>, <code>SP</code>, <code>ACC</code>)</td></tr>
+                <tr><td><code>6xxx</code></td><td><code>CALL xxx</code></td><td><code>SP ← SP - 2; MEM[SP] ← PC; PC ← xxx</code> — Chiamata a subroutine</td></tr>
                 <tr><td><code>700r</code></td><td><code>LD [Rr]</code></td><td><code>ACC ← MEM[Rr]</code> — Carica in <code>ACC</code> la parola in RAM all'indirizzo puntato da <code>Rr</code></td></tr>
                 <tr><td><code>710r</code></td><td><code>ST [Rr]</code></td><td><code>MEM[Rr] ← ACC</code> — Salva <code>ACC</code> in RAM all'indirizzo puntato da <code>Rr</code></td></tr>
                 <tr><td><code>720r</code></td><td><code>LDB [Rr]</code></td><td><code>ACC ← zext(MEM_B[Rr])</code> — Carica il byte puntato da <code>Rr</code> nei bit 0..7 di <code>ACC</code>, azzerando i bit 8..15</td></tr>
                 <tr><td><code>730r</code></td><td><code>STB [Rr]</code></td><td><code>MEM_B[Rr] ← ACC[7:0]</code> — Salva gli 8 bit bassi di <code>ACC</code> nel byte puntato da <code>Rr</code></td></tr>
+                <tr><td><code>740d</code></td><td><code>POP Rd</code></td><td><code>Rd ← MEM[SP]; SP ← SP + 2</code> — Estrae parola dallo stack in <code>Rd</code></td></tr>
+                <tr><td><code>750s</code></td><td><code>PUSH Rs</code></td><td><code>SP ← SP - 2; MEM[SP] ← Rs</code> — Salva parola sullo stack da <code>Rs</code></td></tr>
                 <tr><td><code>800r</code></td><td><code>ADD Rr</code></td><td><code>ACC ← ACC + Rr</code> — Somma <code>Rr</code> ad <code>ACC</code></td></tr>
                 <tr><td><code>810r</code></td><td><code>SUB Rr</code></td><td><code>ACC ← ACC - Rr</code> — Sottrae <code>Rr</code> da <code>ACC</code></td></tr>
                 <tr><td><code>820r</code></td><td><code>MUL Rr</code></td><td><code>ACC ← ACC * Rr</code> — Moltiplicazione intera a 16 bit tra <code>ACC</code> e <code>Rr</code></td></tr>
@@ -211,21 +214,7 @@
                 <tr><td><code>860r</code></td><td><code>SHL Rr</code></td><td><code>ACC ← ACC &lt;&lt; Rr</code> — Shift a sinistra di <code>ACC</code> (usa i 4 bit bassi di <code>Rr</code>)</td></tr>
                 <tr><td><code>870r</code></td><td><code>SHR Rr</code></td><td><code>ACC ← ACC &gt;&gt; Rr</code> — Shift aritmetico a destra di <code>ACC</code>, mantenendo il segno (4 bit bassi di <code>Rr</code>)</td></tr>
                 <tr><td><code>8F00</code></td><td><code>NOT</code></td><td><code>ACC ← ~ACC</code> — Complemento bit a bit di <code>ACC</code></td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h3>Estensione Stack e Subroutine</h3>
-          <div class="table-wrap">
-            <table class="isa-table">
-              <thead>
-                <tr><th>Hex</th><th>Mnemonico</th><th>Operazione e descrizione</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>0400</code></td><td><code>RET</code></td><td><code>PC ← MEM[SP]; SP ← SP + 2</code> — Ritorno da subroutine</td></tr>
-                <tr><td><code>740d</code></td><td><code>POP Rd</code></td><td><code>Rd ← MEM[SP]; SP ← SP + 2</code> — Estrae parola dallo stack in <code>Rd</code></td></tr>
-                <tr><td><code>750s</code></td><td><code>PUSH Rs</code></td><td><code>SP ← SP - 2; MEM[SP] ← Rs</code> — Salva parola sullo stack da <code>Rs</code></td></tr>
-                <tr><td><code>9xxx</code></td><td><code>CALL xxx</code></td><td><code>SP ← SP - 2; MEM[SP] ← PC; PC ← xxx</code> — Chiamata a subroutine</td></tr>
+                <tr><td><code>90sd</code></td><td><code>MOV Rs Rd</code></td><td><code>Rd ← Rs</code> — Copia il contenuto di <code>Rs</code> in <code>Rd</code> (<code>R0</code>–<code>R7</code>, <code>SP</code>, <code>ACC</code>)</td></tr>
               </tbody>
             </table>
           </div>
@@ -273,7 +262,7 @@ python3 python/pulce.py disasm 4060 8001 5062 0000</pre>
                 <li><strong>Control:</strong> <code>PC</code> (12-bit), <code>IR</code> (16-bit), <code>AR</code> (12-bit), <code>DR</code> (16-bit).</li>
                 <li><strong>Accumulator:</strong> <code>ACC</code> (16-bit, register code <code>F</code>).</li>
                 <li><strong>General-purpose:</strong> <code>R0</code>–<code>R7</code> (16-bit, codes <code>0</code>–<code>7</code>).</li>
-                <li><strong>Stack Pointer (extension):</strong> <code>SP</code> (12-bit, code <code>E</code>), grows toward lower addresses.</li>
+                <li><strong>Stack Pointer:</strong> <code>SP</code> (12-bit, code <code>E</code>), grows toward lower addresses.</li>
               </ul>
             </div>
             <div class="spec-box">
@@ -281,13 +270,13 @@ python3 python/pulce.py disasm 4060 8001 5062 0000</pre>
               <ul>
                 <li>Top 4 bits: <strong>op-code</strong> (first hex digit).</li>
                 <li><strong>Block 0:</strong> zero-operand instructions (<code>0000</code>–<code>0400</code>).</li>
-                <li><strong>Blocks 1–5 &amp; 9:</strong> 12-bit operand (<code>xxx</code> address, <code>vvv</code> sign-extended immediate <code>sext</code>).</li>
-                <li><strong>Blocks 6–8:</strong> extended op-code (second hex digit) + register codes (<code>sd</code> or <code>0r</code>).</li>
+                <li><strong>Blocks 1–6:</strong> 12-bit operand (<code>xxx</code> address, <code>vvv</code> sign-extended immediate <code>sext</code>).</li>
+                <li><strong>Blocks 7–9:</strong> extended op-code (second hex digit) + register codes (<code>0r</code> or <code>sd</code>).</li>
               </ul>
             </div>
           </div>
 
-          <h3>Instruction Set (Core &amp; Extended)</h3>
+          <h3>Instruction Set</h3>
           <div class="table-wrap">
             <table class="isa-table">
               <thead>
@@ -298,16 +287,19 @@ python3 python/pulce.py disasm 4060 8001 5062 0000</pre>
                 <tr><td><code>0100</code></td><td><code>SKZ</code></td><td>if <code>ACC == 0</code>, <code>PC ← PC + 2</code> — Skip next instruction if <code>ACC</code> is zero</td></tr>
                 <tr><td><code>0200</code></td><td><code>SKN</code></td><td>if <code>ACC &lt; 0</code>, <code>PC ← PC + 2</code> — Skip next instruction if <code>ACC</code> is negative (signed)</td></tr>
                 <tr><td><code>0300</code></td><td><code>SKP</code></td><td>if <code>ACC &gt; 0</code>, <code>PC ← PC + 2</code> — Skip next instruction if <code>ACC</code> is positive (signed)</td></tr>
+                <tr><td><code>0400</code></td><td><code>RET</code></td><td><code>PC ← MEM[SP]; SP ← SP + 2</code> — Return from subroutine</td></tr>
                 <tr><td><code>1xxx</code></td><td><code>JMP xxx</code></td><td><code>PC ← xxx</code> — Unconditional jump to address <code>xxx</code></td></tr>
                 <tr><td><code>2vvv</code></td><td><code>LDI vvv</code></td><td><code>ACC ← sext(vvv)</code> — Load sign-extended 12-bit immediate <code>vvv</code> into <code>ACC</code></td></tr>
                 <tr><td><code>3vvv</code></td><td><code>ADDI vvv</code></td><td><code>ACC ← ACC + sext(vvv)</code> — Add sign-extended 12-bit immediate <code>vvv</code> to <code>ACC</code></td></tr>
                 <tr><td><code>4xxx</code></td><td><code>LD xxx</code></td><td><code>ACC ← MEM[xxx]</code> — Load 16-bit word from RAM at <code>xxx</code> into <code>ACC</code></td></tr>
                 <tr><td><code>5xxx</code></td><td><code>ST xxx</code></td><td><code>MEM[xxx] ← ACC</code> — Store <code>ACC</code> to RAM at address <code>xxx</code></td></tr>
-                <tr><td><code>60sd</code></td><td><code>MOV Rs Rd</code></td><td><code>Rd ← Rs</code> — Copy register <code>Rs</code> into <code>Rd</code> (<code>R0</code>–<code>R7</code>, <code>SP</code>, <code>ACC</code>)</td></tr>
+                <tr><td><code>6xxx</code></td><td><code>CALL xxx</code></td><td><code>SP ← SP - 2; MEM[SP] ← PC; PC ← xxx</code> — Call subroutine at <code>xxx</code></td></tr>
                 <tr><td><code>700r</code></td><td><code>LD [Rr]</code></td><td><code>ACC ← MEM[Rr]</code> — Indirect word load from RAM at address in <code>Rr</code></td></tr>
                 <tr><td><code>710r</code></td><td><code>ST [Rr]</code></td><td><code>MEM[Rr] ← ACC</code> — Indirect word store to RAM at address in <code>Rr</code></td></tr>
                 <tr><td><code>720r</code></td><td><code>LDB [Rr]</code></td><td><code>ACC ← zext(MEM_B[Rr])</code> — Load byte at <code>Rr</code> into <code>ACC[7:0]</code>, zeroing bits 8..15</td></tr>
                 <tr><td><code>730r</code></td><td><code>STB [Rr]</code></td><td><code>MEM_B[Rr] ← ACC[7:0]</code> — Store low 8 bits of <code>ACC</code> to byte at <code>Rr</code></td></tr>
+                <tr><td><code>740d</code></td><td><code>POP Rd</code></td><td><code>Rd ← MEM[SP]; SP ← SP + 2</code> — Pop word from stack into <code>Rd</code></td></tr>
+                <tr><td><code>750s</code></td><td><code>PUSH Rs</code></td><td><code>SP ← SP - 2; MEM[SP] ← Rs</code> — Push word from <code>Rs</code> onto stack</td></tr>
                 <tr><td><code>800r</code></td><td><code>ADD Rr</code></td><td><code>ACC ← ACC + Rr</code> — Integer addition</td></tr>
                 <tr><td><code>810r</code></td><td><code>SUB Rr</code></td><td><code>ACC ← ACC - Rr</code> — Integer subtraction</td></tr>
                 <tr><td><code>820r</code></td><td><code>MUL Rr</code></td><td><code>ACC ← ACC * Rr</code> — 16-bit signed integer multiplication</td></tr>
@@ -317,21 +309,7 @@ python3 python/pulce.py disasm 4060 8001 5062 0000</pre>
                 <tr><td><code>860r</code></td><td><code>SHL Rr</code></td><td><code>ACC ← ACC &lt;&lt; Rr</code> — Logical shift left (uses low 4 bits of <code>Rr</code>)</td></tr>
                 <tr><td><code>870r</code></td><td><code>SHR Rr</code></td><td><code>ACC ← ACC &gt;&gt; Rr</code> — Arithmetic shift right preserving sign (low 4 bits of <code>Rr</code>)</td></tr>
                 <tr><td><code>8F00</code></td><td><code>NOT</code></td><td><code>ACC ← ~ACC</code> — Bitwise complement of <code>ACC</code></td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h3>Stack &amp; Subroutine Extension</h3>
-          <div class="table-wrap">
-            <table class="isa-table">
-              <thead>
-                <tr><th>Hex</th><th>Mnemonic</th><th>Operation and description</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>0400</code></td><td><code>RET</code></td><td><code>PC ← MEM[SP]; SP ← SP + 2</code> — Return from subroutine</td></tr>
-                <tr><td><code>740d</code></td><td><code>POP Rd</code></td><td><code>Rd ← MEM[SP]; SP ← SP + 2</code> — Pop word from stack into <code>Rd</code></td></tr>
-                <tr><td><code>750s</code></td><td><code>PUSH Rs</code></td><td><code>SP ← SP - 2; MEM[SP] ← Rs</code> — Push word from <code>Rs</code> onto stack</td></tr>
-                <tr><td><code>9xxx</code></td><td><code>CALL xxx</code></td><td><code>SP ← SP - 2; MEM[SP] ← PC; PC ← xxx</code> — Call subroutine at <code>xxx</code></td></tr>
+                <tr><td><code>90sd</code></td><td><code>MOV Rs Rd</code></td><td><code>Rd ← Rs</code> — Copy register <code>Rs</code> into <code>Rd</code> (<code>R0</code>–<code>R7</code>, <code>SP</code>, <code>ACC</code>)</td></tr>
               </tbody>
             </table>
           </div>

@@ -10,7 +10,7 @@
 
 - **16-bit word, 12-bit byte-addressed Big-Endian RAM** (4 KB: `0x000`–`0xFFF`).
 - **Registri / Registers:** `PC`, `IR`, `AR`, `DR`, `ACC` (`F`), `R0`–`R7` (`0`–`7`), `SP` (`E`).
-- **ISA completo / Full ISA:** blocchi `0`–`8` (controllo, immediati, memoria diretta/indiretta word & byte, ALU) + estensione stack/subroutine (`RET`, `POP`, `PUSH`, `CALL`).
+- **ISA completo / Full ISA:** blocco `0` (senza operandi), blocchi `1`–`6` (operando a 12 bit: `JMP`, `LDI`, `ADDI`, `LD`, `ST`, `CALL`), blocchi `7`–`9` (op-code esteso e registri: memoria indiretta word/byte, stack, ALU, `MOV`).
 - **Simulatore web (JS puro):** zero dipendenze, esecuzione passo-passo per fase (*Fetch* / *Exec*) o per istruzione, vista registri, traccia micro-operazioni, memoria RAM editabile, interfaccia IT/EN.
 - **Tool CLI in Python 3:** assembler, disassembler e simulatore da terminale senza dipendenze esterne.
 

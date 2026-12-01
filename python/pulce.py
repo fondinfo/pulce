@@ -86,9 +86,7 @@ def disassemble(word: int) -> str:
     if op == 0x5:
         return f"ST 0x{arg12:03X}"
     if op == 0x6:
-        if sub == 0x0 and is_valid_mov_reg(s) and is_valid_mov_reg(d):
-            return f"MOV {reg_name(s)} {reg_name(d)}"
-        return f".word 0x{w:04X}"
+        return f"CALL 0x{arg12:03X}"
     if op == 0x7:
         if s == 0x0:
             if sub == 0x0 and d <= 7:
@@ -113,7 +111,9 @@ def disassemble(word: int) -> str:
                 return f"{names[sub]} R{d}"
         return f".word 0x{w:04X}"
     if op == 0x9:
-        return f"CALL 0x{arg12:03X}"
+        if sub == 0x0 and is_valid_mov_reg(s) and is_valid_mov_reg(d):
+            return f"MOV {reg_name(s)} {reg_name(d)}"
+        return f".word 0x{w:04X}"
     return f".word 0x{w:04X}"
 
 
@@ -463,15 +463,8 @@ def _encode_instruction(op: str, rest: str, symbols: Dict[str, int], line_no: in
         return (0x7000 | indirect_rr()) if rest.startswith("[") else (0x4000 | addr12(True))
     if op == "ST":
         return (0x7100 | indirect_rr()) if rest.startswith("[") else (0x5000 | addr12(True))
-    if op == "MOV":
-        parts = _split_operands(rest) if "," in rest else rest.split()
-        if len(parts) != 2:
-            raise AssemblyError(f"MOV expects two registers (Rs Rd), got '{rest}'", line_no)
-        s = parse_reg(parts[0], allow_acc=True, allow_sp=True)
-        d = parse_reg(parts[1], allow_acc=True, allow_sp=True)
-        if s is None or d is None:
-            raise AssemblyError(f"Invalid register in MOV '{rest}' (allowed: R0..R7, SP, ACC)", line_no)
-        return 0x6000 | (s << 4) | d
+    if op == "CALL":
+        return 0x6000 | addr12(True)
     if op == "LDB":
         return 0x7200 | indirect_rr()
     if op == "STB":
@@ -491,8 +484,15 @@ def _encode_instruction(op: str, rest: str, symbols: Dict[str, int], line_no: in
         return 0x8000 | (alu[op] << 8) | reg_rr()
     if op == "NOT":
         no_arg(); return 0x8F00
-    if op == "CALL":
-        return 0x9000 | addr12(True)
+    if op == "MOV":
+        parts = _split_operands(rest) if "," in rest else rest.split()
+        if len(parts) != 2:
+            raise AssemblyError(f"MOV expects two registers (Rs Rd), got '{rest}'", line_no)
+        s = parse_reg(parts[0], allow_acc=True, allow_sp=True)
+        d = parse_reg(parts[1], allow_acc=True, allow_sp=True)
+        if s is None or d is None:
+            raise AssemblyError(f"Invalid register in MOV '{rest}' (allowed: R0..R7, SP, ACC)", line_no)
+        return 0x9000 | (s << 4) | d
     raise AssemblyError(f"Unknown instruction '{op}'", line_no)
 
 
@@ -649,10 +649,14 @@ class PulceCPU:
             self.write_word(self.ar, self.dr)
             ops.extend([f"AR <- {self.ar:03X}", f"DR <- {self.dr:04X}", f"MEM[{self.ar:03X}] <- {self.dr:04X}"])
         elif op == 0x6:
-            if sub != 0x0 or not is_valid_mov_reg(s) or not is_valid_mov_reg(d):
-                raise CpuError(f"Reserved instruction 0x{w:04X}")
-            self.set_reg(d, self.get_reg(s))
-            ops.append(f"{reg_name(d)} <- {self.get_reg(d):04X}")
+            if arg12 & 1:
+                raise CpuError(f"Unaligned CALL target 0x{arg12:03X}")
+            self.sp = (self.sp - 2) & ADDR_MASK
+            self.ar = self.sp
+            self.dr = self.pc
+            self.write_word(self.ar, self.dr)
+            self.pc = arg12
+            ops.extend([f"SP <- {self.sp:03X}", f"AR <- {self.ar:03X}", f"DR <- {self.dr:04X}", f"MEM[{self.ar:03X}] <- {self.dr:04X}", f"PC <- {self.pc:03X}"])
         elif op == 0x7:
             if s != 0x0:
                 raise CpuError(f"Reserved instruction 0x{w:04X}")
@@ -723,14 +727,10 @@ class PulceCPU:
             else:
                 raise CpuError(f"Reserved instruction 0x{w:04X}")
         elif op == 0x9:
-            if arg12 & 1:
-                raise CpuError(f"Unaligned CALL target 0x{arg12:03X}")
-            self.sp = (self.sp - 2) & ADDR_MASK
-            self.ar = self.sp
-            self.dr = self.pc
-            self.write_word(self.ar, self.dr)
-            self.pc = arg12
-            ops.extend([f"SP <- {self.sp:03X}", f"AR <- {self.ar:03X}", f"DR <- {self.dr:04X}", f"MEM[{self.ar:03X}] <- {self.dr:04X}", f"PC <- {self.pc:03X}"])
+            if sub != 0x0 or not is_valid_mov_reg(s) or not is_valid_mov_reg(d):
+                raise CpuError(f"Reserved instruction 0x{w:04X}")
+            self.set_reg(d, self.get_reg(s))
+            ops.append(f"{reg_name(d)} <- {self.get_reg(d):04X}")
         else:
             raise CpuError(f"Reserved instruction 0x{w:04X}")
 

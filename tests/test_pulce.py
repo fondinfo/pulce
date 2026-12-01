@@ -106,6 +106,13 @@ class TestPulce16(unittest.TestCase):
         self.assertEqual(cpu2.read_word(res2.symbols["result"]), 120)
         self.assertEqual(cpu2.sp, 0x000)
 
+    def test_call_and_mov_opcodes(self):
+        res = pulce.assemble("CALL 0x020\nMOV ACC R1\nHALT\n")
+        self.assertEqual((res.memory[0] << 8) | res.memory[1], 0x6020)
+        self.assertEqual((res.memory[2] << 8) | res.memory[3], 0x90F1)
+        self.assertEqual(pulce.disassemble(0x6020), "CALL 0x020")
+        self.assertEqual(pulce.disassemble(0x90F1), "MOV ACC R1")
+
     def test_errors(self):
         with self.assertRaises(pulce.CpuError):
             self.run_asm("LDI 5\nDIV R0\nHALT\n")  # R0 == 0

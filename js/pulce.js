@@ -64,10 +64,7 @@ export function disassemble(word) {
     case 0x5:
       return `ST 0x${hex(arg12, 3)}`;
     case 0x6:
-      if (sub === 0x0 && isValidMovReg(s) && isValidMovReg(d)) {
-        return `MOV ${regName(s)} ${regName(d)}`;
-      }
-      return `.word 0x${hex(w, 4)}`;
+      return `CALL 0x${hex(arg12, 3)}`;
     case 0x7:
       if (s === 0x0) {
         if (sub === 0x0 && d <= 7) return `LD [R${d}]`;
@@ -86,7 +83,10 @@ export function disassemble(word) {
       }
       return `.word 0x${hex(w, 4)}`;
     case 0x9:
-      return `CALL 0x${hex(arg12, 3)}`;
+      if (sub === 0x0 && isValidMovReg(s) && isValidMovReg(d)) {
+        return `MOV ${regName(s)} ${regName(d)}`;
+      }
+      return `.word 0x${hex(w, 4)}`;
     default:
       return `.word 0x${hex(w, 4)}`;
   }
@@ -468,18 +468,7 @@ function encodeInstruction(op, rest, symbols, lineNo) {
     case 'ST':
       if (rest.startsWith('[')) return 0x7100 | indirectRr();
       return 0x5000 | addr12(true);
-    case 'MOV': {
-      const parts = rest.includes(',') ? splitOperands(rest) : rest.split(/\s+/).filter(Boolean);
-      if (parts.length !== 2) {
-        throw new AssemblyError(`MOV expects two registers (Rs Rd), got '${rest}'`, lineNo);
-      }
-      const s = parseReg(parts[0], { allowAcc: true, allowSp: true });
-      const d = parseReg(parts[1], { allowAcc: true, allowSp: true });
-      if (s === null || d === null) {
-        throw new AssemblyError(`Invalid register in MOV '${rest}' (allowed: R0..R7, SP, ACC)`, lineNo);
-      }
-      return 0x6000 | (s << 4) | d;
-    }
+    case 'CALL': return 0x6000 | addr12(true);
     case 'LDB': return 0x7200 | indirectRr();
     case 'STB': return 0x7300 | indirectRr();
     case 'POP': {
@@ -501,7 +490,18 @@ function encodeInstruction(op, rest, symbols, lineNo) {
     case 'SHL': return 0x8600 | regRr();
     case 'SHR': return 0x8700 | regRr();
     case 'NOT': noArg(); return 0x8F00;
-    case 'CALL': return 0x9000 | addr12(true);
+    case 'MOV': {
+      const parts = rest.includes(',') ? splitOperands(rest) : rest.split(/\s+/).filter(Boolean);
+      if (parts.length !== 2) {
+        throw new AssemblyError(`MOV expects two registers (Rs Rd), got '${rest}'`, lineNo);
+      }
+      const s = parseReg(parts[0], { allowAcc: true, allowSp: true });
+      const d = parseReg(parts[1], { allowAcc: true, allowSp: true });
+      if (s === null || d === null) {
+        throw new AssemblyError(`Invalid register in MOV '${rest}' (allowed: R0..R7, SP, ACC)`, lineNo);
+      }
+      return 0x9000 | (s << 4) | d;
+    }
     default:
       throw new AssemblyError(`Unknown instruction '${op}'`, lineNo);
   }
@@ -696,12 +696,14 @@ export class PulceCPU {
         ops.push(`AR ← ${hex(this.ar, 3)}`, `DR ← ${hex(this.dr, 4)}`, `MEM[${hex(this.ar, 3)}] ← ${hex(this.dr, 4)}`);
         break;
 
-      case 0x6: // MOV Rs Rd
-        if (sub !== 0x0 || !isValidMovReg(s) || !isValidMovReg(d)) {
-          throw new CpuError(`Reserved instruction 0x${hex(w, 4)}`);
-        }
-        this.setReg(d, this.getReg(s));
-        ops.push(`${regName(d)} ← ${hex(this.getReg(d), d === REG_SP ? 3 : 4)}`);
+      case 0x6: // CALL xxx
+        if (arg12 & 1) throw new CpuError(`Unaligned CALL target 0x${hex(arg12, 3)}`);
+        this.sp = (this.sp - 2) & ADDR_MASK;
+        this.ar = this.sp;
+        this.dr = this.pc;
+        this.writeWord(this.ar, this.dr);
+        this.pc = arg12;
+        ops.push(`SP ← ${hex(this.sp, 3)}`, `AR ← ${hex(this.ar, 3)}`, `DR ← ${hex(this.dr, 4)}`, `MEM[${hex(this.ar, 3)}] ← ${hex(this.dr, 4)}`, `PC ← ${hex(this.pc, 3)}`);
         break;
 
       case 0x7:
@@ -773,14 +775,12 @@ export class PulceCPU {
         }
         break;
 
-      case 0x9: // CALL xxx
-        if (arg12 & 1) throw new CpuError(`Unaligned CALL target 0x${hex(arg12, 3)}`);
-        this.sp = (this.sp - 2) & ADDR_MASK;
-        this.ar = this.sp;
-        this.dr = this.pc;
-        this.writeWord(this.ar, this.dr);
-        this.pc = arg12;
-        ops.push(`SP ← ${hex(this.sp, 3)}`, `AR ← ${hex(this.ar, 3)}`, `DR ← ${hex(this.dr, 4)}`, `MEM[${hex(this.ar, 3)}] ← ${hex(this.dr, 4)}`, `PC ← ${hex(this.pc, 3)}`);
+      case 0x9: // MOV Rs Rd
+        if (sub !== 0x0 || !isValidMovReg(s) || !isValidMovReg(d)) {
+          throw new CpuError(`Reserved instruction 0x${hex(w, 4)}`);
+        }
+        this.setReg(d, this.getReg(s));
+        ops.push(`${regName(d)} ← ${hex(this.getReg(d), d === REG_SP ? 3 : 4)}`);
         break;
 
       default:

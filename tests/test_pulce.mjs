@@ -137,10 +137,10 @@ function runAsm(src) {
 assert.equal(disassemble(0x0000), 'HALT');
 assert.equal(disassemble(0x0400), 'RET');
 assert.equal(disassemble(0x4060), 'LD 0x060');
-assert.equal(disassemble(0x60F1), 'MOV ACC R1');
+assert.equal(disassemble(0x6020), 'CALL 0x020');
 assert.equal(disassemble(0x7401), 'POP R1');
 assert.equal(disassemble(0x750F), 'PUSH ACC');
 assert.equal(disassemble(0x8F00), 'NOT');
-assert.equal(disassemble(0x9020), 'CALL 0x020');
+assert.equal(disassemble(0x90F1), 'MOV ACC R1');
 
 console.log('All JS Pulce-16 tests passed!');
