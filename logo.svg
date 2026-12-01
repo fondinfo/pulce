@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Pulce-16 logo">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded app badge -->
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+
+  <!-- Tilted microchip-flea -->
+  <g transform="translate(64 65) rotate(38)" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 4 pins on upper-right side -->
+    <g stroke-width="4">
+      <line x1="-13.5" y1="-25" x2="-13.5" y2="-35"/>
+      <line x1="-4.5"  y1="-25" x2="-4.5"  y2="-35"/>
+      <line x1="4.5"   y1="-25" x2="4.5"   y2="-35"/>
+      <line x1="13.5"  y1="-25" x2="13.5"  y2="-35"/>
+    </g>
+
+    <!-- 4 pins on lower-left side -->
+    <g stroke-width="4">
+      <line x1="-13.5" y1="25" x2="-13.5" y2="35"/>
+      <line x1="-4.5"  y1="25" x2="-4.5"  y2="35"/>
+      <line x1="4.5"   y1="25" x2="4.5"   y2="35"/>
+      <line x1="13.5"  y1="25" x2="13.5"  y2="35"/>
+    </g>
+
+    <!-- Two curved circuit-trace antennae -->
+    <g stroke-width="3.6">
+      <path d="M -24 -6 Q -33 -15 -42 -15"/>
+      <circle cx="-46" cy="-15" r="4" stroke-width="3.4"/>
+      <path d="M -24 5 Q -33 -1 -42 -1"/>
+      <circle cx="-46" cy="-1" r="4" stroke-width="3.4"/>
+    </g>
+
+    <!-- Two springy hind legs -->
+    <g stroke-width="4">
+      <path d="M 24 -7 L 31 -7 L 36 -16 L 45 -8 L 52 -10"/>
+      <path d="M 24 6 L 31 6 L 36 -2 L 45 6 L 52 4"/>
+    </g>
+
+    <!-- Outer chip frame -->
+    <rect x="-24" y="-24" width="48" height="48" rx="9" stroke-width="5"/>
+
+    <!-- Inner silicon die -->
+    <rect x="-17" y="-17" width="34" height="34" rx="5" fill="#ffffff" stroke="none"/>
+
+    <!-- Pin-1 eye dot -->
+    <circle cx="-7.5" cy="2" r="3.5" fill="#1a58bb" stroke="none"/>
+  </g>
+</svg>

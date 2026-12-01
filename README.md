@@ -1,4 +1,4 @@
-# Pulce-16
+# <img src="logo.svg" alt="Pulce-16" width="36" align="absmiddle"> Pulce-16
 
 **Pulce-16** (*Parma Ultra Light Computer for Education*) è un'architettura didattica a 16 bit basata su accumulatore, usata nel corso di *Fondamenti di Informatica* (Università di Parma).
 
